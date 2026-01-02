@@ -4,11 +4,20 @@ import {
     collection,
     addDoc,
     getDocs,
+    doc,
+    updateDoc,
+    deleteDoc,
     query,
     orderBy,
     onSnapshot,
     Timestamp,
 } from "firebase/firestore";
+import {
+    getStorage,
+    ref,
+    uploadBytes,
+    getDownloadURL,
+} from "firebase/storage";
 
 // Firebase configuration from environment variables
 const firebaseConfig = {
@@ -26,10 +35,26 @@ const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 // Initialize Firestore
 const db = getFirestore(app);
 
-// Collection reference
-const ratingsCollection = collection(db, "ratings");
+// Initialize Storage
+const storage = getStorage(app);
 
-// Types
+// Collection references
+const ratingsCollection = collection(db, "ratings");
+const productsCollection = collection(db, "products");
+
+// ==================== IMAGE UPLOAD ====================
+export async function uploadProductImage(file: File): Promise<string> {
+    const timestamp = Date.now();
+    const fileName = `products/${timestamp}_${file.name}`;
+    const storageRef = ref(storage, fileName);
+
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+
+    return downloadURL;
+}
+
+// ==================== RATING TYPES ====================
 export interface StoreRating {
     id: string;
     name: string;
@@ -48,6 +73,34 @@ export interface RatingInput {
     text: string;
 }
 
+// ==================== PRODUCT TYPES ====================
+export interface Product {
+    id: string;
+    category: "skincare" | "bodylotion";
+    name: string;
+    price: string;
+    imageUrl: string;
+    shopeeUrl: string;
+    description: string;
+    specs: string;
+    rating: number;
+    reviewCount: number;
+    createdAt: Date;
+}
+
+export interface ProductInput {
+    category: "skincare" | "bodylotion";
+    name: string;
+    price: string;
+    imageUrl: string;
+    shopeeUrl: string;
+    description: string;
+    specs: string;
+    rating: number;
+    reviewCount: number;
+}
+
+// ==================== RATING FUNCTIONS ====================
 // Add a new rating
 export async function addRating(input: RatingInput): Promise<string> {
     const avatar = input.name.charAt(0).toUpperCase();
@@ -59,7 +112,7 @@ export async function addRating(input: RatingInput): Promise<string> {
         text: input.text,
         avatar: avatar,
         createdAt: Timestamp.now(),
-        isVerified: false, // Can be set to true after admin approval
+        isVerified: false,
     });
 
     return docRef.id;
@@ -91,33 +144,39 @@ export function subscribeToRatings(
 ): () => void {
     const q = query(ratingsCollection, orderBy("createdAt", "desc"));
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        const ratings = snapshot.docs.map((doc) => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                name: data.name,
-                location: data.location,
-                rating: data.rating,
-                text: data.text,
-                avatar: data.avatar,
-                createdAt: data.createdAt?.toDate() || new Date(),
-                isVerified: data.isVerified || false,
-            } as StoreRating;
-        });
-        callback(ratings);
-    });
+    const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+            const ratings = snapshot.docs.map((docSnap) => {
+                const data = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    name: data.name,
+                    location: data.location,
+                    rating: data.rating,
+                    text: data.text,
+                    avatar: data.avatar,
+                    createdAt: data.createdAt?.toDate() || new Date(),
+                    isVerified: data.isVerified || false,
+                } as StoreRating;
+            });
+            callback(ratings);
+        },
+        (error) => {
+            console.error("Firestore ratings subscription error:", error);
+            // Return empty array on error
+            callback([]);
+        }
+    );
 
     return unsubscribe;
 }
 
 // Base review count offset (for display purposes)
-// Real reviews from Firebase will be added on top of this
 export const BASE_REVIEW_COUNT = 16172;
 
 // Calculate rating statistics
 export function calculateRatingStats(ratings: StoreRating[]) {
-    // Base average rating (calculated from assumed 16172 reviews with 4.9 avg)
     const BASE_TOTAL_STARS = BASE_REVIEW_COUNT * 4.9;
 
     if (ratings.length === 0) {
@@ -128,7 +187,6 @@ export function calculateRatingStats(ratings: StoreRating[]) {
         };
     }
 
-    // Calculate real ratings distribution
     const distribution = { 5: 13098, 4: 2426, 3: 485, 2: 97, 1: 66 };
     let realSum = 0;
 
@@ -137,7 +195,6 @@ export function calculateRatingStats(ratings: StoreRating[]) {
         distribution[rating.rating as keyof typeof distribution]++;
     });
 
-    // Combine base + real
     const totalReviews = BASE_REVIEW_COUNT + ratings.length;
     const totalStars = BASE_TOTAL_STARS + realSum;
 
@@ -148,4 +205,90 @@ export function calculateRatingStats(ratings: StoreRating[]) {
     };
 }
 
+// ==================== PRODUCT FUNCTIONS ====================
+// Add a new product
+export async function addProduct(input: ProductInput): Promise<string> {
+    const docRef = await addDoc(productsCollection, {
+        ...input,
+        createdAt: Timestamp.now(),
+    });
+    return docRef.id;
+}
+
+// Get all products
+export async function getProducts(): Promise<Product[]> {
+    const q = query(productsCollection, orderBy("createdAt", "desc"));
+    const snapshot = await getDocs(q);
+
+    return snapshot.docs.map((docSnap) => {
+        const data = docSnap.data();
+        return {
+            id: docSnap.id,
+            category: data.category,
+            name: data.name,
+            price: data.price,
+            imageUrl: data.imageUrl,
+            shopeeUrl: data.shopeeUrl,
+            description: data.description,
+            specs: data.specs,
+            rating: data.rating,
+            reviewCount: data.reviewCount,
+            createdAt: data.createdAt?.toDate() || new Date(),
+        } as Product;
+    });
+}
+
+// Update a product
+export async function updateProduct(
+    productId: string,
+    input: Partial<ProductInput>
+): Promise<void> {
+    const productRef = doc(db, "products", productId);
+    await updateDoc(productRef, input);
+}
+
+// Delete a product
+export async function deleteProduct(productId: string): Promise<void> {
+    const productRef = doc(db, "products", productId);
+    await deleteDoc(productRef);
+}
+
+// Subscribe to products real-time
+export function subscribeToProducts(
+    callback: (products: Product[]) => void
+): () => void {
+    const q = query(productsCollection, orderBy("createdAt", "desc"));
+
+    const unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+            const products = snapshot.docs.map((docSnap) => {
+                const data = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    category: data.category,
+                    name: data.name,
+                    price: data.price,
+                    imageUrl: data.imageUrl,
+                    shopeeUrl: data.shopeeUrl,
+                    description: data.description,
+                    specs: data.specs,
+                    rating: data.rating,
+                    reviewCount: data.reviewCount,
+                    createdAt: data.createdAt?.toDate() || new Date(),
+                } as Product;
+            });
+            callback(products);
+        },
+        (error) => {
+            console.error("Firestore products subscription error:", error);
+            // Return empty array on error
+            callback([]);
+        }
+    );
+
+    return unsubscribe;
+}
+
 export { db };
+

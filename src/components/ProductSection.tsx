@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
+import { subscribeToProducts, Product as FirebaseProduct } from "@/lib/firebase";
 
-// Product data
+// Static product data (fallback/existing products)
 const masterProductList = [
     {
         id: 1,
@@ -136,7 +137,7 @@ const masterProductList = [
 ];
 
 interface Product {
-    id: number;
+    id: number | string;
     name: string;
     category: string;
     price: string;
@@ -145,7 +146,7 @@ interface Product {
     imageUrl: string;
     shopeeUrl: string;
     description: string;
-    specs: string[];
+    specs: string[] | string;
     review: { name: string; rating: number; text: string }[];
 }
 
@@ -182,6 +183,11 @@ const ProductModal = ({
         if (category === "bodylotion") return "Body Care";
         return category.charAt(0).toUpperCase() + category.slice(1);
     };
+
+    // Handle specs as array or string
+    const specsArray = Array.isArray(product.specs)
+        ? product.specs
+        : product.specs?.split('\n').filter(Boolean) || [];
 
     return (
         <div
@@ -250,46 +256,50 @@ const ProductModal = ({
                             </p>
                         </div>
 
-                        <div className="mb-8">
-                            <h4 className="font-bold text-gray-900 mb-2 flex items-center">
-                                <svg className="w-4 h-4 mr-2 text-pink-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
-                                </svg>
-                                Spesifikasi
-                            </h4>
-                            <ul className="text-gray-600 text-sm space-y-1 pl-2">
-                                {product.specs.map((spec, index) => (
-                                    <li key={index} className="relative pl-4 before:content-['•'] before:absolute before:left-0 before:text-pink-600 before:font-bold">
-                                        {spec}
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-
-                        <div className="mb-8">
-                            <h4 className="font-bold text-gray-900 mb-4 flex items-center justify-between">
-                                <span className="flex items-center">
+                        {specsArray.length > 0 && (
+                            <div className="mb-8">
+                                <h4 className="font-bold text-gray-900 mb-2 flex items-center">
                                     <svg className="w-4 h-4 mr-2 text-pink-500" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                                        <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
                                     </svg>
-                                    Ulasan Pilihan
-                                </span>
-                                <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                                    Terverifikasi ✔️
-                                </span>
-                            </h4>
-                            <div className="space-y-3">
-                                {product.review.map((rev, index) => (
-                                    <div key={index} className="bg-white rounded-lg p-3 border border-gray-100 shadow-sm hover:border-pink-200 transition-colors">
-                                        <div className="flex items-center justify-between mb-2">
-                                            <span className="font-semibold text-gray-800 text-sm">{rev.name}</span>
-                                            <StarRating rating={rev.rating} />
-                                        </div>
-                                        <p className="text-gray-600 text-sm">{rev.text}</p>
-                                    </div>
-                                ))}
+                                    Spesifikasi
+                                </h4>
+                                <ul className="text-gray-600 text-sm space-y-1 pl-2">
+                                    {specsArray.map((spec, index) => (
+                                        <li key={index} className="relative pl-4 before:content-['•'] before:absolute before:left-0 before:text-pink-600 before:font-bold">
+                                            {spec}
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
-                        </div>
+                        )}
+
+                        {product.review && product.review.length > 0 && (
+                            <div className="mb-8">
+                                <h4 className="font-bold text-gray-900 mb-4 flex items-center justify-between">
+                                    <span className="flex items-center">
+                                        <svg className="w-4 h-4 mr-2 text-pink-500" fill="currentColor" viewBox="0 0 20 20">
+                                            <path fillRule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clipRule="evenodd" />
+                                        </svg>
+                                        Ulasan Pilihan
+                                    </span>
+                                    <span className="text-xs font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded">
+                                        Terverifikasi ✔️
+                                    </span>
+                                </h4>
+                                <div className="space-y-3">
+                                    {product.review.map((rev, index) => (
+                                        <div key={index} className="bg-white rounded-lg p-3 border border-gray-100 shadow-sm hover:border-pink-200 transition-colors">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="font-semibold text-gray-800 text-sm">{rev.name}</span>
+                                                <StarRating rating={rev.rating} />
+                                            </div>
+                                            <p className="text-gray-600 text-sm">{rev.text}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
                         <div className="sticky bottom-0 bg-white pt-4 pb-2 border-t border-gray-100 md:static md:border-0 md:pt-0">
                             <a
@@ -372,6 +382,32 @@ export default function ProductSection() {
     const [activeCategory, setActiveCategory] = useState("all");
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [firebaseProducts, setFirebaseProducts] = useState<Product[]>([]);
+
+    // Subscribe to Firebase products
+    useEffect(() => {
+        const unsub = subscribeToProducts((products) => {
+            // Convert Firebase products to local format
+            const converted: Product[] = products.map((p) => ({
+                id: p.id,
+                name: p.name,
+                category: p.category,
+                price: p.price,
+                rating: p.rating,
+                reviewCount: p.reviewCount,
+                imageUrl: p.imageUrl,
+                shopeeUrl: p.shopeeUrl,
+                description: p.description,
+                specs: p.specs,
+                review: [], // Firebase products don't have reviews yet
+            }));
+            setFirebaseProducts(converted);
+        });
+        return () => unsub();
+    }, []);
+
+    // Combine static and Firebase products (Firebase first)
+    const allProducts = [...firebaseProducts, ...masterProductList];
 
     const categories = [
         { id: "all", label: "✔️ Semua" },
@@ -381,8 +417,8 @@ export default function ProductSection() {
 
     const filteredProducts =
         activeCategory === "all"
-            ? masterProductList
-            : masterProductList.filter((p) => p.category === activeCategory);
+            ? allProducts
+            : allProducts.filter((p) => p.category === activeCategory);
 
     const handleProductClick = (product: Product) => {
         setSelectedProduct(product);
