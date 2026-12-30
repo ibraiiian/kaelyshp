@@ -16,6 +16,17 @@ Website e-commerce untuk produk skincare dan body care dengan admin panel untuk 
 
 ---
 
+## ⚠️ Baca Dulu Sebelum Dipakai Beneran
+
+Pengaman admin di proyek ini baru cukup untuk belajar dan demo:
+
+- `NEXT_PUBLIC_ADMIN_PASSWORD` ikut terkirim ke browser, jadi pengunjung bisa menemukannya.
+- Contoh Firestore Rules di bawah mengizinkan siapa pun menulis ke `products` dan `ratings`.
+
+Sebelum dipakai untuk toko asli, ganti login admin dengan Firebase Authentication dan batasi izin tulis `products` untuk akun admin. Jangan pakai password yang juga kamu pakai di tempat lain.
+
+---
+
 ## 🚀 Instalasi
 
 ### Prerequisites
@@ -85,7 +96,7 @@ Buka [http://localhost:3000](http://localhost:3000)
 ### Langkah 3: Setup Firestore Security Rules
 
 1. Di Firestore, klik tab **"Rules"**
-2. Ganti rules default dengan:
+2. Untuk development, ganti rules default dengan contoh di bawah. **Jangan dipakai di toko asli**, karena siapa pun bisa mengubah datanya:
 
 ```javascript
 rules_version = '2';
@@ -128,7 +139,7 @@ service cloud.firestore {
 ## 📁 Struktur Project
 
 ```
-keylshop-project/
+kaelyshp/
 ├── public/
 │   └── image/           # Gambar produk statis
 ├── src/
@@ -210,7 +221,7 @@ npm start
 | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase Storage Bucket | ✅ |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase Messaging Sender ID | ✅ |
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase App ID | ✅ |
-| `NEXT_PUBLIC_ADMIN_PASSWORD` | Password untuk admin panel | ✅ |
+| `NEXT_PUBLIC_ADMIN_PASSWORD` | Password admin panel untuk demo, terlihat di browser | ✅ |
 
 ---
 
@@ -226,7 +237,7 @@ npm start
 
 ## 📄 License
 
-MIT License - Lihat [LICENSE](LICENSE) untuk detail.
+MIT License
 
 ---
 
